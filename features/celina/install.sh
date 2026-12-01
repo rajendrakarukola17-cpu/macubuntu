@@ -113,6 +113,9 @@ run mkdir -p "${CELINA_APP}"
 run cp -r "${CELINA_DIR}/celina_pkg" "${CELINA_APP}/"
 run cp -r "${CELINA_DIR}/celina_hardware" "${CELINA_APP}/"
 run cp -r "${CELINA_DIR}/config" "${CELINA_APP}/"
+# celina/tools/ (web_watch.py, visual_intelligence.py) — referenced by the
+# celina-web-watch.service unit from the app copy, not the repo.
+run cp -r "${CELINA_DIR}/celina" "${CELINA_APP}/"
 
 # Verify the copy worked
 run "${CELINA_VENV}/bin/python" -P -c "import sys; sys.path.insert(0, '${CELINA_APP}'); import celina_pkg.router; print('celina_pkg.router: OK')" || fail "Import verification failed"
@@ -179,6 +182,27 @@ for unit in celina celina-eventd celina-daemon; do
             fail "Missing systemd unit: ${unit}.service"
         fi
     fi
+done
+
+# Celina web-watch pair (user context, non-template). Installed but NOT
+# activated here: web watching is a separate explicit opt-in (Center
+# svc_web_watch, default off — never implied by App Nap), or manual
+# `systemctl --user enable --now celina-web-watch.timer`.
+for unit in celina-web-watch; do
+    for ext in service timer; do
+        src="${CELINA_DIR}/system/systemd/${unit}.${ext}"
+        if [[ -f "$src" ]]; then
+            sed -e "s|%h|${HOME}|g" \
+                "$src" > "${SYSTEMD_DIR}/${unit}.${ext}"
+            run chmod 644 "${SYSTEMD_DIR}/${unit}.${ext}"
+        else
+            if [ "$DRY_RUN" = true ]; then
+                log "[dry-run] would install systemd unit: ${unit}.${ext} (source missing)"
+            else
+                fail "Missing systemd unit: ${unit}.${ext}"
+            fi
+        fi
+    done
 done
 
 # System-level services (e.g. ollama.service) installed under /etc must be 0644,

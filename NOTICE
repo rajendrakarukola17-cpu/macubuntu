@@ -1,0 +1,34 @@
+macubuntu
+Copyright 2026 Rajendrakar Ukola and the macubuntu contributors
+
+This product's own source code is licensed under the Apache License,
+Version 2.0 (see the LICENSE file).
+
+Third-party components
+======================
+This repository does not vendor third-party source code. The installer
+downloads and installs third-party components at install time from
+upstream sources; every download is pinned by version/commit and SHA-256
+in system/download-locks.sha256, whose final column records the license
+source for each component. Those components are licensed under their own
+terms and are NOT covered by this repository's Apache-2.0 license.
+
+Major components installed at runtime (licenses per
+system/download-locks.sha256 and README.md):
+
+- Apache-2.0: LocalSend v1.18.2, scrcpy v5.0.1, hotshot,
+  @playwright/mcp
+- GPL-2.0:    Deskflow v1.27.0, GSConnect v74
+- GPL-3.0:    UxPlay v1.73.7, lan-mouse v0.11.0, MacTahoe GTK theme,
+              WhiteSur icon theme / cursors / wallpapers, owl, opendrop
+- MIT:        Weylus, Ollama v0.40.16, Piper voices, WhiteSur GTK
+              theme, gnome-macos-remap-wayland, Stage Manager for
+              Linux, clipp, FindMy.py, mcp-* packages
+- MPL-2.0:    Syncthing v2.1.7, anisette-v3-server
+- Ubuntu/Debian packages installed via apt (Shairport-Sync,
+  libimobiledevice, ifuse, v4l2loopback, sane-airscan, tesseract-ocr,
+  …) — see each package for its license.
+
+Full pinned inventory with per-component license sources:
+system/download-locks.sha256. Attribution table: README.md, section
+"macOS Parity & All-System Continuity Architecture".

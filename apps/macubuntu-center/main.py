@@ -156,6 +156,9 @@ class MacubuntuCenterWindow(Adw.ApplicationWindow):
         self._install_svc_celina: bool = True
         self._install_svc_npu: bool = False
         self._install_svc_app_nap: bool = True
+        # Separate explicit opt-in for web watching (default OFF) — never
+        # implied by the App Nap setting (constraint: explicit consent).
+        self._install_svc_web_watch: bool = False
         self._install_finish_shown: bool = False
         self._install_gpg_keys: list[dict] = []
         self._install_models: list[str] = []
@@ -1906,7 +1909,12 @@ class MacubuntuCenterWindow(Adw.ApplicationWindow):
         svc_options = [
             ("celina", "Celina AI services", "Neural inference, proactive preloader, LLM backend"),
             ("npu", "NPU inference service", "Neural processing unit acceleration (if available)"),
-            ("app_nap", "App Nap service", "Automatic idle app freezing"),
+            # Separate explicit opt-in (default OFF). Replaces the old
+            # "App Nap service" checkbox, which actually started the
+            # web-watch timer — App Nap itself runs via Celina (os_events)
+            # and has its own switch on the Performance page.
+            ("web_watch", "Periodic web watching (opt-in)",
+             "Celina web-watch timer (every 2h, AC power only) — OFF by default"),
         ]
 
         self._install_svc_checkboxes: dict[str, Gtk.CheckButton] = {}
@@ -2650,6 +2658,7 @@ class MacubuntuCenterWindow(Adw.ApplicationWindow):
             "celina-router.service",
             "celina-voice.service",
             "celina-web-watch.timer",
+            "celina-web-watch.service",
             "celina-memory.service",
             "celina-self-improve.timer",
         ]
@@ -3064,6 +3073,7 @@ class MacubuntuCenterWindow(Adw.ApplicationWindow):
             "svc_celina": getattr(self, "_install_svc_celina", True),
             "svc_npu": getattr(self, "_install_svc_npu", False),
             "svc_app_nap": getattr(self, "_install_svc_app_nap", True),
+            "svc_web_watch": getattr(self, "_install_svc_web_watch", False),
             "finish_shown": getattr(self, "_install_finish_shown", False),
             "gpg_keys": getattr(self, "_install_gpg_keys", []),
             "models": getattr(self, "_install_models", []),

@@ -15,6 +15,6 @@ def _unit(name):
 
 def test_ac_power_condition_is_checked_by_watcher_service_at_activation():
     timer = _unit("celina-web-watch.timer")
-    service = _unit("celina-web-watch@.service")
+    service = _unit("celina-web-watch.service")
     assert not timer.has_option("Timer", "ConditionACPower")
     assert service.get("Unit", "ConditionACPower") == "true"

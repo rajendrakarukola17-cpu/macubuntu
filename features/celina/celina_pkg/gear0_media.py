@@ -140,7 +140,23 @@ def gear0_media_classify(query: str) -> str | None:
 
 
 def gear0_media_execute(handler: str, query: str, dry_run: bool = False, **kwargs) -> str | None:
-    """Execute a Gear 0-Media handler."""
+    """Execute a Gear 0-Media handler.
+
+    ``dry_run=True`` (router "simulate:"/"dry run:" prefixes) must never reach
+    the audio stack: it returns a simulated result without invoking pactl/amixer/MPRIS.
+    """
+    if dry_run:
+        simulated = {
+            "play": "Would play media",
+            "pause": "Would pause media",
+            "next": "Would skip to the next track",
+            "previous": "Would go to the previous track",
+            "volume_up": "Would raise system volume (+5%)",
+            "volume_down": "Would lower system volume (-5%)",
+        }.get(handler)
+        if simulated is None:
+            return None
+        return f"🧪 Dry-Run [Gear 0-Media]: {simulated}."
     try:
         if handler == "play":
             return media_play()

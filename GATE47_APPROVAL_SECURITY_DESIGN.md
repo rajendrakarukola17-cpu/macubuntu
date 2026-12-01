@@ -1,4 +1,4 @@
-# Gate 4.7 C2 approval security design — proposed, not yet approved
+# Gate 4.7 C2 approval security design — approved 2026-11-27 for interim implementation (see §7; full §1 boundary still pending host isolation)
 
 ## 1. Goal and trust boundary
 
@@ -45,3 +45,21 @@ The UI–broker approval channel is a separate inherited private socketpair or e
 1. **Boundary and deployment scope:** approve the separately protected broker/executor and isolated worker design, including disabling sensitive actions when the boundary cannot be established. The current same-process architecture cannot simultaneously support arbitrary hostile in-process code and guarantee unforgeable approvals.
 2. **Protected manifest sequencing:** `selfimprove/protected_hashes.json` currently has exactly six core hashes and is itself separately protected. Prompt 3's authorized change to `approval.py` will invalidate its existing hash. Prompt 10 asks to update the protected manifest, but the sequence also requires Prompt 3 to pass and commit cleanly. An explicit authorization is needed to update **only the approval.py hash** in that six-entry manifest in the same Prompt 3 commit, or else leave it intentionally mismatched and accept that integrity checks cannot pass until Prompt 10. A self-hash must not be added to the same manifest. All other protected files and manifest entries remain unchanged absent further authorization.
 3. **Release readiness dependencies:** real host isolation, trusted display behavior and operator-provisioned trust materials are not available in this sandbox. A Prompt 3 implementation without these properties must remain marked incomplete, not be described as a finished security boundary.
+
+## 7. Approval record (Fix 4a)
+
+**Status: APPROVED 2026-11-27 by the repository operator for interim implementation.**
+
+Approved scope (exactly as proposed in the fix plan, no amendments):
+
+- Broker owned by the island UI process; `ActionSpec` map built from `tools._APPROVAL_TOOL_MAP`.
+- UI channel served by the existing approval bar (`island_ui._request_approval`) over `broker_host.create_ui_socketpair(timeout=60)`.
+- Grants single-use with TTL 60 s; evidence recorded per execution.
+
+Conditions recorded with this approval:
+
+1. This is the **§6.3 interim wiring**: same-process, defence-in-depth, and must remain marked *incomplete* — it does not establish the §1 production boundary. Full-boundary claims still require a separately protected broker/executor plus host verification.
+2. `_trusted_fast_intent_dispatch_available()` stays `False`; fast intents remain disabled until they execute through the broker.
+3. Fail-closed default unchanged: `execute_tool(..., broker=None)` keeps the exact current deny message, and all existing fail-closed tests must keep passing.
+4. The six protected files are not modified. If implementation requires any change to `approval.py`, that needs separate explicit authorization for the single-hash re-pin (§6.2) — **not** granted by this approval.
+5. §6 decision 3 acknowledged: without real host isolation and trusted display, the implementation ships marked incomplete, never as a finished security boundary.

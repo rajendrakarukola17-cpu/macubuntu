@@ -50,7 +50,8 @@ Beyond visual polish, `macubuntu` closes the core **system-level** and **cross-p
    - Single egress policy enforcing `https://` port `443`, rejecting embedded credentials, resolving DNS upfront to block private/loopback/link-local/cloud metadata (`169.254.169.254`)/IPv4-mapped IPv6/DNS rebinding, revalidating redirects, and requiring explicit host/port/method allowlisting in `~/.config/celina/iot-allowlist.json` (`0600`) for IoT webhooks.
 4. **Risk-Tiered Argument-Bound Approvals & MCP Hardening (`celina_pkg/approval.py`, `mcp_client.py`):**
    - SHA-256 `arguments_hash` binding (`tool`, `target`, `arguments_hash`, `risk`, `expires_at`, single-use consumption) is defined for all **106 tools** in `TOOL_RISK_MAP`; this is argument-binding coverage of the current approval flow, **not a proven trusted approval boundary** — `GATE47_APPROVAL_SECURITY_DESIGN.md` states a Boolean callback returned to an untrusted caller is not that boundary.
-   - High-risk actions (shell, destructive files, messaging, webhooks, MCP, raw coordinates, terminal/password typing, skill promotion, Android/AirPlay mirroring) require fresh confirmation.
+   - High-risk actions (shell, destructive files, messaging, webhooks, MCP, raw coordinates, terminal/password typing, skill promotion, Android/AirPlay mirroring) are **denied by default** in model-initiated dispatch: `execute_tool` fails closed with *"requires a trusted approval broker, which is not available"* until the Gate 4.7 broker is deployed (`GATE47_APPROVAL_SECURITY_DESIGN.md`). The argument-bound confirmation flow (`ApprovalEngine` / `verify_and_consume`) exists and is unit-tested, but the central dispatcher does not reach it today.
+   - **Current dispatch status (Gate 4.7):** of the 106 declared tools, **32** (Tier-1 ∩ read-only) dispatch through `execute_tool`; the remaining **74** (all Tier-2 + mutating Tier-1) fail closed with a denial message. The approval-broker stack (`approval_broker.py`, `approval_transport.py`, `broker_host.py`) is implemented and unit-tested but **not connected to production**. A small set of handlers is reachable only through **user-initiated** paths — Dynamic Island buttons (media, notifications, OCR) and typed chat shortcuts (skill save/heal, `remember k=v`) — where the human, not the model, is the direct actor; these are documented intent paths, not a model-facing approval bypass. Model-initiated dispatch has no allow-side around the gate.
 5. **Skill Quarantine, Capability Sandbox & Scoped Wayland Input (`skills.py`, `tools.py`, `portal_input.py`, `automation.py`, `computer_use.py`):**
    - Community Markdown skills download strictly into `skills/quarantine/` with URL/publisher/SHA-256 metadata, never auto-activate, and require verified promotion (`approve_quarantined_skill`) to `skills/trusted/`.
    - Capability-based Bubblewrap (`bwrap`) shell sandbox isolates `/work`, masks `$HOME`, unshares `net/pid/ipc/uts`, and clears env (`--clearenv`); if `bwrap` is missing, Celina demands an explicit second `[UNSANDBOXED HOST SHELL]` confirmation.
@@ -58,7 +59,7 @@ Beyond visual polish, `macubuntu` closes the core **system-level** and **cross-p
 6. **Verification, Rollback & Automated CI (`stages/99-verify.sh`, `uninstall.sh`, `tests/`, `.github/workflows/ci.yml`):**
    - 5-state verification classifier (`HEALTHY`, `INSTALLED (INACTIVE)`, `NOT INSTALLED`, `NOT SELECTED`, `FAILED`) that exits nonzero on any required failure.
    - Full rollback utility (`./uninstall.sh --dry-run` / `--purge-data`) cleaning all services, udev rules, `oomd` drop-ins, Nautilus extensions, and optional Tier B research venv/sandbox.
-   - **215 automated `pytest` tests** across 24 test suites (including live Linux Landlock ABI 2 kernel enforcement, `systemd-analyze security < 5.0`, fail-closed evidence ledger anchors, `TaskGraph` crash recovery, Gear 0 AST math, Secure Boot MOK, LUMOS semantic blueprints, OS capability manifest & kernel bwrap isolation, operational-trust export/import/undo/migrate/checkpoints/locale, 50W+50R SQLite WAL concurrency & soak) + hard Stage 00 **7-way** 106-tool schema/config/handler/domain/risk/capability parity gate.
+   - **Automated `pytest` suite** (full run with coverage floors enforced in CI — suite size is tracked by CI output, not hardcoded here; includes live Linux Landlock ABI 2 kernel enforcement, `systemd-analyze security < 5.0`, fail-closed evidence ledger anchors, `TaskGraph` crash recovery, Gear 0 AST math, Secure Boot MOK, LUMOS semantic blueprints, OS capability manifest & kernel bwrap isolation, operational-trust export/import/undo/migrate/checkpoints/locale, 50W+50R SQLite WAL concurrency & soak) + hard Stage 00 **7-way** 106-tool schema/config/handler/domain/risk/capability parity gate.
 
 ---
 
@@ -180,7 +181,7 @@ chmod +x install.sh uninstall.sh
 # Preview an apt --simulate style upgrade diff (schema, tool tiers, extensions, drop-ins; 0 writes)
 ./install.sh --dry-run --upgrade
 
-# Single-command complete install (flock-guarded, continue-on-error by default, auto-selects RAM-matched Dense/MoE model + AMD Vulkan if present)
+# Single-command complete install (flock-guarded, fail-fast by default — opt into --continue-on-error, auto-selects RAM-matched Dense/MoE model + AMD Vulkan if present)
 ./install.sh --profile default-8gb
 
 # Safe idempotent upgrade from v4.2/v4.3 -> v4.4 (preserves personal memories, secrets & skills)

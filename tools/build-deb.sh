@@ -368,14 +368,14 @@ Version: ${VERSION}
 Section: utils
 Priority: optional
 Architecture: ${ARCH}
-Maintainer: macubuntu Maintainers <maintainers@macubuntu.org>
+Maintainer: Rajendrakar Ukola <rajendrakarukola17@gmail.com>
 Installed-Size: ${INSTALLED_KB}
-Depends: bash (>= 5.0), python3 (>= 3.10), python3-defusedxml, systemd, dbus, libglib2.0-bin, bubblewrap, jq, curl
+Depends: bash (>= 5.0), python3 (>= 3.12), python3-defusedxml, systemd, dbus, libglib2.0-bin, bubblewrap, jq, curl
 Recommends: gnome-shell (>= 48), python3-gi, gir1.2-gtk-3.0, gir1.2-gtk-4.0, gir1.2-adw-1, python3-yaml, python3-jsonschema, python3-httpx, tesseract-ocr, wl-clipboard, pipewire
 Suggests: clang, bpftool, libbpf-dev, v4l2loopback-dkms
 Conflicts: macubuntu-old
 Replaces: macubuntu-old
-Homepage: https://github.com/macubuntu/macubuntu
+Homepage: https://github.com/rajendrakarukola17-cpu/macubuntu
 Description: AI-Native macOS-style Ubuntu Desktop & Celina OS Control Plane
  macubuntu transforms Ubuntu 24.04–26.04 (GNOME 48/49/50/51, Wayland) into a
  hardened AI-native desktop integrating the Celina assistant directly with

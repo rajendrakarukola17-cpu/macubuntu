@@ -66,6 +66,7 @@ for svc in \
     celina-auto-theme.service celina-auto-theme.timer \
     celina-borg-backup.service celina-borg-backup.timer \
     celina-vmtouch.service celina-vmtouch.timer \
+    celina-web-watch.service celina-web-watch.timer \
     celina-mcp-n8n.service deskflow-user.service \
     celina-ai.slice celina-sandbox.slice local-inference.slice; do
     if [[ "$DRY_RUN" == "1" ]]; then
