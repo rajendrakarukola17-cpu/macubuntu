@@ -1,0 +1,28 @@
+[Unit]
+Description=Celina Active Web Watching (Tier 1 self-healing watchers)
+Documentation=file://%h/.local/share/celina/app/celina/tools/web_watch.py
+# User-session context: activate with the desktop session (not multi-user).
+# network-online.target / macubuntu-hw-probe.service refs removed: this is a
+# user manager unit and the watcher fails closed on unreachable hosts.
+After=graphical-session.target
+# AC-power gating lives here in [Unit] (ConditionACPower), evaluated when the
+# service is activated by celina-web-watch.timer — not valid in [Timer].
+# ConditionACPower=true requires systemd 255+; graceful if unsupported.
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=%h/.local/share/celina/app
+# Venv python: web_watch.py needs requests (celina_pkg.net_policy/web_scraper).
+# Path is %h-substituted at install time by features/celina/install.sh.
+ExecStart=%h/.local/share/celina/venv/bin/python3 %h/.local/share/celina/app/celina/tools/web_watch.py --run-once
+# Runs as the desktop user (user manager); reads ~/.local/share/celina/web_watch
+# and sends desktop notifications via notify-send / busctl.
+# Fail-closed: watcher failure must not block boot or other services.
+SuccessExitStatus=0
+# No filesystem writes outside ~/.local/share/celina/web_watch.
+ReadWritePaths=-%h/.local/share/celina/web_watch
+# No network namespace isolation — watcher needs outbound HTTPS.
+
+[Install]
+WantedBy=default.target

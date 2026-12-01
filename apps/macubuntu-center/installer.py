@@ -585,7 +585,8 @@ class InstallWizard:
         """Step 6: Start Celina services.
 
         Only starts services the user opted into via install_settings.
-        Respects svc_celina, svc_npu, svc_app_nap flags.
+        Respects svc_celina, svc_npu and svc_web_watch (separate explicit
+        opt-in, default off — never implied by App Nap) flags.
         """
         step = self.get_current_step()
         if step is None:
@@ -602,7 +603,7 @@ class InstallWizard:
                     "celina-router.service",
                     "celina-voice.service",
                 ])
-            if settings.get("svc_app_nap", True):
+            if settings.get("svc_web_watch", False):
                 services.append("celina-web-watch.timer")
             # svc_npu: NPU worker started by celina-daemon when NPU detected;
             # no separate systemd unit to start here.
@@ -613,8 +614,14 @@ class InstallWizard:
                 step.progress = i / total
                 if self._callback:
                     self._callback(step)
+                # Timers are enabled so the schedule survives reboots; plain
+                # services are started for this session only (as before).
+                if svc.endswith(".timer"):
+                    cmd = ["systemctl", "--user", "enable", "--now", svc]
+                else:
+                    cmd = ["systemctl", "--user", "start", svc]
                 subprocess.run(
-                    ["systemctl", "--user", "start", svc],
+                    cmd,
                     check=False, capture_output=True,
                 )
                 time.sleep(0.2)
@@ -709,6 +716,7 @@ class SystemWiper:
         "celina-router.service",
         "celina-voice.service",
         "celina-web-watch.timer",
+        "celina-web-watch.service",
         "celina-memory.service",
         "celina-self-improve.timer",
     ]
