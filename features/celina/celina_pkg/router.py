@@ -3018,12 +3018,25 @@ class CelinaRouter:
         # Pillar 6A shortcut: 1-phrase skill healing ("heal skill <name>")
         heal_m = re.match(r"^(?:heal|fix|repair)\s+skill\s+(.+)$", clean, re.IGNORECASE)
         if heal_m:
-            return skills.heal_skill_from_last_trace(heal_m.group(1).strip(), db=self.db), "skills"
+            # Fix 3: fail-closed consent — this shortcut bypasses execute_tool,
+            # so it requires explicit approval_cb approval (None => denied).
+            heal_name = heal_m.group(1).strip()
+            if approval_cb is None or not approval_cb(
+                "Heal skill", f"Allow repairing skill '{heal_name}' from the last trace?"
+            ):
+                return "Denied: healing a skill requires approval.", "skills"
+            return skills.heal_skill_from_last_trace(heal_name, db=self.db), "skills"
 
         # Shortcut: "save last actions as <name>"
         save_m = re.match(r"^save\s+last\s+actions?\s+as\s+(.+)$", clean, re.IGNORECASE)
         if save_m:
-            return skills.save_last_actions_as_skill(save_m.group(1).strip()), "skills"
+            # Fix 3: fail-closed consent — same bypass class as heal above.
+            save_name = save_m.group(1).strip()
+            if approval_cb is None or not approval_cb(
+                "Save skill", f"Persist last actions as skill '{save_name}'?"
+            ):
+                return "Denied: saving a skill requires approval.", "skills"
+            return skills.save_last_actions_as_skill(save_name), "skills"
 
         if low.startswith("remember ") and "=" in clean[9:]:
             body = clean[9:].strip()

@@ -786,6 +786,15 @@ class DynamicIsland(Gtk.Window):
         def _worker() -> None:
             from . import writing_tools
 
+            # Fix 2: consent before direct call (bypasses execute_tool).
+            # _request_approval blocks on an event served by the GLib main
+            # loop — safe here because this runs on a worker thread.
+            if not self._request_approval(
+                "Screen text OCR",
+                "Allow reading text on screen and copying it to the clipboard?",
+            ):
+                GLib.idle_add(self._show_quick_result, "Denied by user.")
+                return
             res = writing_tools.live_text_ocr_region(copy_to_clipboard=True)
             GLib.idle_add(self._show_quick_result, res)
 
@@ -1293,9 +1302,21 @@ class DynamicIsland(Gtk.Window):
     def _quick_media(self, _btn, action: str) -> None:
         from . import tools
 
-        res = tools.control_media(action)
-        self.response_label.set_text(res)
-        self._ensure_media_timer()
+        def _worker() -> None:
+            # Fix 2: consent before direct call (bypasses execute_tool).
+            # Runs on a worker thread: _request_approval must never be called
+            # on the GTK main thread (it blocks on an event the main loop
+            # would otherwise have to serve → deadlock until timeout).
+            if not self._request_approval(
+                "Media control", f"Allow media action: {action}?"
+            ):
+                GLib.idle_add(self.response_label.set_text, "Denied by user.")
+                return
+            res = tools.control_media(action)
+            GLib.idle_add(self.response_label.set_text, res)
+            GLib.idle_add(self._ensure_media_timer)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
     def _clear_chat(self, _btn) -> None:
         if self._router is not None:
@@ -1409,6 +1430,9 @@ class DynamicIsland(Gtk.Window):
 
         for rem in due:
             msg = rem["message"]
+            # ALLOWED EXCEPTION (fix plan Fix 2): this notification is the
+            # user's own scheduled reminder firing — user-initiated content,
+            # not model-initiated actuation, so no approval prompt here.
             tools.send_notification(f"{config.get_assistant_name()} Reminder", msg)
             self.title_label.set_text(f"⏰ {msg}")
             self.response_label.set_text(f"[reminder] ⏰ {msg}")
