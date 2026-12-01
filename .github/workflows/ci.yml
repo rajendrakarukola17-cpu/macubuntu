@@ -149,6 +149,8 @@ jobs:
           cap_names = set(cap_disk.get("tools", {}).keys())
           assert schema_names == impl_names == cfg_names == disk_names == dom_names == cap_names
           assert not (schema_names - risk_names), f"Missing from TOOL_RISK_MAP: {sorted(schema_names - risk_names)}"
+          risk_extra = risk_names - schema_names
+          assert risk_extra == {"artemis_run_task"}, f"TOOL_RISK_MAP delta must be exactly [artemis_run_task], got: {sorted(risk_extra)}"
           ndom = len(disk["tool_domains"])
           print(f"Verified 100% 7-way parity across {len(schema_names)} tools & {ndom} domains.")
           '
