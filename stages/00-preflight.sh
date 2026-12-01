@@ -85,6 +85,11 @@ for label, candidate in (
 missing_risk = sorted(schema_names - risk_names)
 if missing_risk:
     errors.append(f"approval.TOOL_RISK_MAP missing tools: {missing_risk}")
+risk_extra = sorted(risk_names - schema_names)
+if risk_extra != ["artemis_run_task"]:
+    errors.append(
+        f"approval.TOOL_RISK_MAP delta must be exactly ['artemis_run_task'], got: {risk_extra}"
+    )
 
 # 7th check: OS-level capability manifest parity & Shadow-AI anti-bypass invariants
 cap_path = repo / "system" / "capabilities" / "celina-capabilities.json"
@@ -294,7 +299,17 @@ else
     echo "    ℹ️  systemd-sysext not available — files installed directly to /usr and /etc"
 fi
 
-[[ "$UBUNTU_VER" != "26.04" ]] && echo "    ⚠️  Notice: Tuned for Ubuntu 26.04 LTS; continuing safely on $UBUNTU_VER."
+# macubuntu-version-gate:start (behavioral test: tests/test_packaging_safety_legal.py)
+# Hard stop on unsupported Ubuntu versions (fix plan Fix 7). Escape hatch:
+# MACUBUNTU_ALLOW_UNSUPPORTED=1 proceeds with an explicit override notice.
+if [[ "$UBUNTU_VER" != "26.04" && "$UBUNTU_VER" != "24.04" ]]; then
+    if [[ "${MACUBUNTU_ALLOW_UNSUPPORTED:-0}" != "1" ]]; then
+        echo "    ❌ Unsupported Ubuntu ${UBUNTU_VER:-unknown}. Supported: 24.04 / 26.04. Set MACUBUNTU_ALLOW_UNSUPPORTED=1 to proceed at your own risk." >&2
+        exit 1
+    fi
+    echo "    ⚠️  Notice: unsupported $UBUNTU_VER — proceeding by explicit MACUBUNTU_ALLOW_UNSUPPORTED=1 override."
+fi
+# macubuntu-version-gate:end
 (( RAM_GB < 8 )) && echo "    ⚠️  Notice: Under 8GB RAM — lightweight search + ZRAM + Celina lazy boot strongly recommended."
 (( DISK_FREE_GB < 20 )) && echo "    ⚠️  Notice: Under 20GB free disk — Flatpaks, Ollama models, and backups need headroom."
 

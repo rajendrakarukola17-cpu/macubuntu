@@ -180,7 +180,7 @@ init_defaults() {
     export CELINA_NAME="${CELINA_NAME:-Celina}"
     export CELINA_NICKNAME="${CELINA_NICKNAME:-Celly}"
     export OLLAMA_MODEL="${OLLAMA_MODEL:-auto}"
-    export CONTINUE_ON_ERROR="${CONTINUE_ON_ERROR:-true}"
+    export CONTINUE_ON_ERROR="${CONTINUE_ON_ERROR:-false}"
     export DOCK_CHOICE="${DOCK_CHOICE:-ubuntu-dock}"
     export LAUNCHER_CHOICE="${LAUNCHER_CHOICE:-celina-spotlight}"
     export ENABLE_DESKTOP_ICONS="${ENABLE_DESKTOP_ICONS:-true}"

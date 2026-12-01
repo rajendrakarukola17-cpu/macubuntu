@@ -1,0 +1,6 @@
+# Build artifacts — never commit binaries; regenerate with tools/build-deb.sh /
+# tools/build-release.sh and attach to a GitHub Release (checksums are
+# rewritten into SHA256SUMS by those scripts at build time).
+*.deb
+*.tar.gz
+SHA256SUMS

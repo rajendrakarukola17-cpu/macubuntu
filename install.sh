@@ -113,8 +113,8 @@ Options:
   --top-panel <style>      Ubuntu top bar style: transparent (default, zero black line) | hidden (removed completely) | glass
   --animation-speed <spd>  GNOME animation cadence: fast (default 0.6x snappy) | normal (1.0x) | instant (disabled)
   --model <tag|auto>       Local Ollama model (default: auto by RAM; e.g. qwen3:4b, granite3.1-moe:3b, qwen3.5:9b, gemma4:26b, qwen3:30b-a3b)
-  --continue-on-error      Keep running remaining stages if one stage fails, then print summary (default: ON)
-  --fail-fast              Abort immediately on the first failed stage (strict CI/debug mode)
+  --continue-on-error      Keep running remaining stages if one stage fails, then print summary (default: OFF — fail fast)
+  --fail-fast              Abort immediately on the first failed stage (default behavior; flag kept for compatibility)
   --macos-cmd-keys         Opt into Wayland-native terminal-aware macOS Cmd+C/V/Q remapping (via keyd)
   --silent-boot            Opt into flicker-free GRUB boot drop-in + active AMD/Intel CPU P-States
   --rollback               Restore pre-change snapshots of /etc/fstab, GRUB, PAM (emergency rollback)

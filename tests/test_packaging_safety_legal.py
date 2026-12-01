@@ -1,0 +1,172 @@
+"""Fix plan Fixes 6 + 7 + 8: packaging metadata, installer safety, legal hygiene.
+
+Static + behavioral (bash) checks only — no builds, no network, no services.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+# --------------------------------------------------------------------------- #
+# Fix 6 — .deb control metadata
+# --------------------------------------------------------------------------- #
+
+def test_deb_control_metadata_correct():
+    src = (REPO_ROOT / "tools/build-deb.sh").read_text(encoding="utf-8")
+    assert "Maintainer: Rajendrakar Ukola <rajendrakarukola17@gmail.com>" in src
+    assert "python3 (>= 3.12)" in src, "control must require the PEP-701 python"
+    assert "Homepage: https://github.com/rajendrakarukola17-cpu/macubuntu" in src
+    assert "python3 (>= 3.10)" not in src
+
+
+def test_deb_python_floor_matches_pyproject():
+    deb = (REPO_ROOT / "tools/build-deb.sh").read_text(encoding="utf-8")
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    m = re.search(r'requires-python\s*=\s*"([^"]+)"', pyproject)
+    assert m, "pyproject requires-python not found"
+    # pyproject is >=3.12; control must not demand less
+    assert "python3 (>= 3.12)" in deb
+    assert "3.12" in m.group(1)
+
+
+# --------------------------------------------------------------------------- #
+# Fix 7 — installer safety defaults
+# --------------------------------------------------------------------------- #
+
+def test_continue_on_error_defaults_to_fail_fast():
+    common = (REPO_ROOT / "core/common.sh").read_text(encoding="utf-8")
+    assert 'CONTINUE_ON_ERROR="${CONTINUE_ON_ERROR:-false}"' in common, (
+        "CONTINUE_ON_ERROR must default to false (fail fast)"
+    )
+    install_sh = (REPO_ROOT / "install.sh").read_text(encoding="utf-8")
+    assert "--continue-on-error" in install_sh, "opt-in flag must keep working"
+    assert "export CONTINUE_ON_ERROR=\"true\"" in install_sh, (
+        "--continue-on-error must still enable the old behavior"
+    )
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "continue-on-error by default" not in readme
+    assert "fail-fast by default" in readme
+
+
+def _extract_version_gate() -> str:
+    src = (REPO_ROOT / "stages/00-preflight.sh").read_text(encoding="utf-8")
+    m = re.search(
+        r"# macubuntu-version-gate:start.*?\n(.*?)# macubuntu-version-gate:end",
+        src,
+        re.S,
+    )
+    assert m, "version-gate markers not found in stages/00-preflight.sh"
+    return m.group(1)
+
+
+def _run_gate(ubuntu_ver: str, allow: str | None = None) -> subprocess.CompletedProcess:
+    env = dict(os.environ)
+    env["UBUNTU_VER"] = ubuntu_ver
+    if allow is None:
+        env.pop("MACUBUNTU_ALLOW_UNSUPPORTED", None)
+    else:
+        env["MACUBUNTU_ALLOW_UNSUPPORTED"] = allow
+    return subprocess.run(
+        ["bash", "-c", _extract_version_gate() + "\necho SURVIVED"],
+        capture_output=True, text=True, env=env, timeout=10,
+    )
+
+
+def test_version_gate_accepts_supported_releases():
+    for ver in ("26.04", "24.04"):
+        r = _run_gate(ver)
+        assert r.returncode == 0, f"{ver} must pass: {r.stderr}"
+        assert "SURVIVED" in r.stdout
+
+
+def test_version_gate_hard_fails_unsupported():
+    for ver in ("22.04", "25.10", ""):
+        r = _run_gate(ver)
+        assert r.returncode == 1, f"{ver!r} must hard-fail: {r.stdout}"
+        assert "Unsupported Ubuntu" in r.stderr
+        assert "SURVIVED" not in r.stdout
+
+
+def test_version_gate_explicit_escape_hatch():
+    r = _run_gate("22.04", allow="1")
+    assert r.returncode == 0, f"override must proceed: {r.stderr}"
+    assert "override" in r.stdout
+    assert "SURVIVED" in r.stdout
+
+
+# --------------------------------------------------------------------------- #
+# Fix 8 — legal + release hygiene
+# --------------------------------------------------------------------------- #
+
+def test_license_is_apache_2_0():
+    license_txt = (REPO_ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert "Apache License" in license_txt
+    assert "Version 2.0, January 2004" in license_txt
+
+
+def test_notice_lists_third_party_and_points_at_lockfile():
+    notice = (REPO_ROOT / "NOTICE").read_text(encoding="utf-8")
+    assert "Apache License" in notice and "Version 2.0" in notice
+    assert "does not vendor third-party source code" in notice
+    assert "system/download-locks.sha256" in notice
+    assert "NOT covered by this repository's Apache-2.0 license" in notice
+
+
+def test_releases_dir_has_no_binaries_and_ignores_artifacts():
+    releases = REPO_ROOT / "releases"
+    stray = [p.name for p in releases.iterdir() if p.suffix in {".deb", ".tar", ".gz", ".tgz"}]
+    assert stray == [], f"binaries committed under releases/: {stray}"
+    assert not (releases / "SHA256SUMS").exists(), (
+        "SHA256SUMS is regenerated by build scripts; do not commit it"
+    )
+    gitignore = (releases / ".gitignore").read_text(encoding="utf-8")
+    for pattern in ("*.deb", "*.tar.gz", "SHA256SUMS"):
+        assert pattern in gitignore
+    assert (releases / "RELEASE-NOTES-v4.4.0.md").is_file()
+
+
+def test_version_truth_is_consistent_and_labeled():
+    import tomllib
+
+    v = tomllib.loads((REPO_ROOT / "version.toml").read_text(encoding="utf-8"))
+    celina = v["celina"]["version"]
+    schema = v["schema"]["version"]
+    assert celina == schema == "4.4", "deployed code versions must agree"
+    assert v["release"]["semver"] == "4.4.0"
+    assert v["doc"]["version"] == "4.5", "doc layer stays at the v4.5 target"
+
+    import json
+
+    manifest = json.loads(
+        (REPO_ROOT / "system/capabilities/celina-capabilities.json").read_text(encoding="utf-8")
+    )
+    nschema = json.loads(
+        (REPO_ROOT / "features/celina/config/neural-schema.json").read_text(encoding="utf-8")
+    )
+    assert manifest["celina_version"] == celina
+    assert manifest["manifest_version"] == v["manifest"]["version"]
+    assert nschema["schema_version"] == schema
+
+    arch = (REPO_ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    assert "**Document version:** v4.5" in arch
+    assert "Deployed config version:** 4.4" in arch
+
+    limitations = (REPO_ROOT / "LIMITATIONS.md").read_text(encoding="utf-8")
+    assert "docs v4.5 target, deployed v4.4.0" in limitations.splitlines()[0], (
+        "LIMITATIONS header must state both layers, like ARCHITECTURE.md"
+    )
+
+
+def test_stale_hardcoded_test_counts_removed():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    limitations = (REPO_ROOT / "LIMITATIONS.md").read_text(encoding="utf-8")
+    assert "215 automated" not in readme
+    assert "687 passing" not in limitations
+    assert "not hardcoded here" in readme
+    assert "not hardcoded here" in limitations
