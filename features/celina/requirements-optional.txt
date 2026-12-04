@@ -28,4 +28,4 @@ psutil==6.0.0
 jsonschema==4.26.0
 
 # HTTP client (used by macubuntu Center backend.py)
-httpx==0.27.0
+httpx==0.29.0
